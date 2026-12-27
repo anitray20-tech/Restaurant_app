@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; padding: 16px 16px 90px; background: #fafafa; }
+  h1 { font-size: 22px; }
+  .item { background: #fff; padding: 12px; margin-bottom: 10px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .name { font-weight: bold; }
+  .price { color: #555; }
+  .qty button { width: 32px; height: 32px; font-size: 18px; }
+  .qty span { display: inline-block; width: 28px; text-align: center; }
+  #send { position: fixed; bottom: 0; left: 0; right: 0; padding: 18px; background: #25D366; color: #fff; font-size: 18px; border: 0; }
+</style>
+</head>
+<body>
+<h1 id="title">Menu</h1>
+<div id="list"></div>
+<button id="send" onclick="sendOrder()">WhatsApp पर ऑर्डर भेजें</button>
+
+<script>
+  var RESTAURANT_NAME = "मेरा रेस्टोरेंट";
+  var WHATSAPP = "919999999999";
+
+  var MENU = [
+    { name: "पनीर टिक्का", price: 220 },
+    { name: "दाल मखनी", price: 180 },
+    { name: "बटर नान", price: 40 },
+    { name: "कोल्ड ड्रिंक", price: 30 }
+  ];
+
+  var table = new URLSearchParams(location.search).get("t") || "?";
+  var qty = MENU.map(function () { return 0; });
+
+  document.getElementById("title").textContent = RESTAURANT_NAME + " (टेबल " + table + ")";
+
+  function draw() {
+    var html = "";
+    MENU.forEach(function (m, i) {
+      html += '<div class="item">';
+      html += '<div><div class="name">' + m.name + '</div>';
+      html += '<div class="price">₹' + m.price + '</div></div>';
+      html += '<div class="qty">';
+      html += '<button onclick="chg(' + i + ',-1)">-</button>';
+      html += '<span>' + qty[i] + '</span>';
+      html += '<button onclick="chg(' + i + ',1)">+</button>';
+      html += '</div></div>';
+    });
+    document.getElementById("list").innerHTML = html;
+  }
+
+  function chg(i, d) {
+    qty[i] = Math.max(0, qty[i] + d);
+    draw();
+  }
+
+  function sendOrder() {
+    var lines = [], total = 0;
+    MENU.forEach(function (m, i) {
+      if (qty[i] > 0) {
+        lines.push(qty[i] + " x " + m.name + " = ₹" + (qty[i] * m.price));
+        total += qty[i] * m.price;
+      }
+    });
+    if (lines.length === 0) { alert("पहले कुछ चुनिए"); return; }
+    var msg = "नया ऑर्डर, टेबल " + table + "\n" + lines.join("\n") + "\nकुल: ₹" + total;
+    location.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(msg);
+  }
+
+  draw();
+</script>
+</body>
+</html>
