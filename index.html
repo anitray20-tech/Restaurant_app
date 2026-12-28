@@ -1,17 +1,21 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Menu</title>
 <style>
   * { box-sizing: border-box; }
-  body { font-family: Arial, sans-serif; margin: 0; background: #fff8ee; padding-bottom: 90px; }
-  .top { background: linear-gradient(135deg, #b3261e, #e4572e); color: #fff; padding: 28px 18px 22px; border-radius: 0 0 24px 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+  body {
+    font-family: Arial, sans-serif; margin: 0; padding-bottom: 90px;
+    background-color: #fff3e0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Ctext x='10' y='50' font-size='34' opacity='0.22'%3E🍕%3C/text%3E%3Ctext x='110' y='90' font-size='34' opacity='0.22'%3E🍔%3C/text%3E%3Ctext x='30' y='150' font-size='34' opacity='0.22'%3E☕%3C/text%3E%3Ctext x='130' y='180' font-size='34' opacity='0.22'%3E🍟%3C/text%3E%3C/svg%3E");
+  }
+  .top { background: linear-gradient(135deg, #b3261e, #e4572e); color: #fff; padding: 28px 18px 22px; border-radius: 0 0 24px 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
   .top h1 { margin: 0; font-size: 26px; }
   .top p { margin: 6px 0 0; font-size: 15px; color: #ffe3a3; }
   .wrap { padding: 16px; }
-  .item { background: #fff; padding: 14px; margin-bottom: 12px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.08); border-left: 5px solid #f4a300; }
+  .item { background: rgba(255,255,255,0.95); padding: 14px; margin-bottom: 12px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.12); border-left: 5px solid #f4a300; }
   .name { font-weight: bold; font-size: 17px; color: #3b2a20; }
   .price { color: #b3261e; font-weight: bold; margin-top: 4px; }
   .qty { display: flex; align-items: center; }
@@ -26,24 +30,24 @@
   <p id="sub"></p>
 </div>
 <div class="wrap" id="list"></div>
-<button id="send" onclick="sendOrder()">WhatsApp पर ऑर्डर भेजें</button>
+<button id="send" onclick="sendOrder()">Send order on WhatsApp</button>
 
 <script>
-  var RESTAURANT_NAME = "मेरा रेस्टोरेंट";
+  var RESTAURANT_NAME = "My Restaurant";
   var WHATSAPP = "916290446593";
 
   var MENU = [
-    { name: "पनीर टिक्का", price: 220 },
-    { name: "दाल मखनी", price: 180 },
-    { name: "बटर नान", price: 40 },
-    { name: "कोल्ड ड्रिंक", price: 30 }
+    { name: "Paneer Tikka", price: 220 },
+    { name: "Dal Makhani", price: 180 },
+    { name: "Butter Naan", price: 40 },
+    { name: "Cold Drink", price: 30 }
   ];
 
   var table = new URLSearchParams(location.search).get("t") || "?";
   var qty = MENU.map(function () { return 0; });
 
   document.getElementById("title").textContent = RESTAURANT_NAME;
-  document.getElementById("sub").textContent = "टेबल " + table + " | अपना ऑर्डर चुनिए";
+  document.getElementById("sub").textContent = "Table " + table + " | Choose your order";
 
   function draw() {
     var html = "";
@@ -62,9 +66,9 @@
     document.getElementById("list").innerHTML = html;
     var b = document.getElementById("send");
     if (total > 0) {
-      b.textContent = "ऑर्डर भेजें | कुल ₹" + total;
+      b.textContent = "Send order | Total ₹" + total;
     } else {
-      b.textContent = "WhatsApp पर ऑर्डर भेजें";
+      b.textContent = "Send order on WhatsApp";
     }
   }
 
@@ -81,8 +85,8 @@
         total += qty[i] * m.price;
       }
     });
-    if (lines.length === 0) { alert("पहले कुछ चुनिए"); return; }
-    var msg = "नया ऑर्डर, टेबल " + table + "\n" + lines.join("\n") + "\nकुल: ₹" + total;
+    if (lines.length === 0) { alert("Please choose something first"); return; }
+    var msg = "New order, Table " + table + "\n" + lines.join("\n") + "\nTotal: ₹" + total;
     location.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(msg);
   }
 
