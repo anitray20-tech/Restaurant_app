@@ -6,70 +6,80 @@
 <title>Menu</title>
 <style>
   * { box-sizing: border-box; }
-  body {
-    font-family: Arial, sans-serif; margin: 0; padding-bottom: 90px;
-    background-color: #fff3e0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Ctext x='10' y='50' font-size='34' opacity='0.22'%3E🍕%3C/text%3E%3Ctext x='110' y='90' font-size='34' opacity='0.22'%3E🍔%3C/text%3E%3Ctext x='30' y='150' font-size='34' opacity='0.22'%3E☕%3C/text%3E%3Ctext x='130' y='180' font-size='34' opacity='0.22'%3E🍟%3C/text%3E%3C/svg%3E");
-  }
-  .top { background: linear-gradient(135deg, #b3261e, #e4572e); color: #fff; padding: 28px 18px 22px; border-radius: 0 0 24px 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
+  body { font-family: Arial, sans-serif; margin: 0; padding-bottom: 90px; background-color: #fff3e0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Ctext x='10' y='50' font-size='34' opacity='0.22'%3E🍕%3C/text%3E%3Ctext x='110' y='90' font-size='34' opacity='0.22'%3E🍔%3C/text%3E%3Ctext x='30' y='150' font-size='34' opacity='0.22'%3E☕%3C/text%3E%3Ctext x='130' y='180' font-size='34' opacity='0.22'%3E🍟%3C/text%3E%3C/svg%3E"); }
+  .top { background: linear-gradient(135deg, #b3261e, #e4572e); color: #fff; padding: 28px 18px 22px; border-radius: 0 0 24px 24px; }
   .top h1 { margin: 0; font-size: 26px; }
-  .top p { margin: 6px 0 0; font-size: 15px; color: #ffe3a3; }
+  .top p { margin: 6px 0 0; color: #ffe3a3; }
   .wrap { padding: 16px; }
-  .item { background: rgba(255,255,255,0.95); padding: 14px; margin-bottom: 12px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.12); border-left: 5px solid #f4a300; }
+  .item { background: #fff; padding: 14px; margin-bottom: 12px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; border-left: 5px solid #f4a300; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
   .name { font-weight: bold; font-size: 17px; color: #3b2a20; }
   .price { color: #b3261e; font-weight: bold; margin-top: 4px; }
-  .qty { display: flex; align-items: center; }
   .qty button { width: 36px; height: 36px; font-size: 20px; border: 0; border-radius: 50%; background: #f4a300; color: #fff; }
-  .qty span { display: inline-block; width: 34px; text-align: center; font-size: 17px; font-weight: bold; }
-  #send { position: fixed; bottom: 0; left: 0; right: 0; padding: 18px; background: #1faa59; color: #fff; font-size: 18px; font-weight: bold; border: 0; }
+  .qty span { display: inline-block; width: 34px; text-align: center; font-weight: bold; }
+  #send { display: none; position: fixed; bottom: 0; left: 0; right: 0; padding: 18px; background: #1faa59; color: #fff; font-size: 18px; font-weight: bold; border: 0; }
 </style>
 </head>
 <body>
-<div class="top">
-  <h1 id="title">Menu</h1>
-  <p id="sub"></p>
-</div>
+<div class="top"><h1 id="title">Menu</h1><p id="sub">Loading...</p></div>
 <div class="wrap" id="list"></div>
 <button id="send" onclick="sendOrder()">Send order on WhatsApp</button>
 
 <script>
-  var RESTAURANT_NAME = "My Restaurant";
-  var WHATSAPP = "916290446593";
+  var URL_BASE = "https://qpipflqwjimssratdkrp.supabase.co/rest/v1/";
+  var KEY = "sb_publishable_j_cgi2Sf3o3jw5hGy0TUug_5KNbLbjW";
 
-  var MENU = [
-    { name: "Paneer Tikka", price: 220 },
-    { name: "Dal Makhani", price: 180 },
-    { name: "Butter Naan", price: 40 },
-    { name: "Cold Drink", price: 30 }
-  ];
+  var params = new URLSearchParams(location.search);
+  var slug = params.get("r") || "mera-cafe";
+  var table = params.get("t") || "?";
+  var shop, menu = [], qty = [];
 
-  var table = new URLSearchParams(location.search).get("t") || "?";
-  var qty = MENU.map(function () { return 0; });
+  function get(path) {
+    return fetch(URL_BASE + path, { headers: { apikey: KEY } }).then(function (res) {
+      if (!res.ok) throw new Error("Error " + res.status);
+      return res.json();
+    });
+  }
 
-  document.getElementById("title").textContent = RESTAURANT_NAME;
-  document.getElementById("sub").textContent = "Table " + table + " | Choose your order";
+  function clean(s) {
+    var d = document.createElement("div");
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  function message(text) { document.getElementById("sub").textContent = text; }
+
+  get("restaurants?slug=eq." + encodeURIComponent(slug) + "&select=*").then(function (rows) {
+    shop = rows[0];
+    if (!shop) { message("Restaurant not found"); return; }
+    document.getElementById("title").textContent = shop.name;
+    var today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    if (!shop.package_active || (shop.expires_on && shop.expires_on < today)) {
+      message("Service is currently off");
+      return;
+    }
+    return get("menu_items?restaurant_id=eq." + shop.id + "&available=eq.true&select=*&order=name").then(function (items) {
+      menu = items;
+      qty = items.map(function () { return 0; });
+      message("Table " + table + " | Choose your order");
+      document.getElementById("send").style.display = "block";
+      draw();
+    });
+  }).catch(function (e) { message("Menu could not load. " + e.message); });
 
   function draw() {
-    var html = "";
-    var total = 0;
-    MENU.forEach(function (m, i) {
+    var html = "", total = 0;
+    menu.forEach(function (m, i) {
       total += qty[i] * m.price;
-      html += '<div class="item">';
-      html += '<div><div class="name">' + m.name + '</div>';
-      html += '<div class="price">₹' + m.price + '</div></div>';
-      html += '<div class="qty">';
+      html += '<div class="item"><div><div class="name">' + clean(m.name) + '</div>';
+      html += '<div class="price">₹' + m.price + '</div></div><div class="qty">';
       html += '<button onclick="chg(' + i + ',-1)">-</button>';
       html += '<span>' + qty[i] + '</span>';
       html += '<button onclick="chg(' + i + ',1)">+</button>';
       html += '</div></div>';
     });
     document.getElementById("list").innerHTML = html;
-    var b = document.getElementById("send");
-    if (total > 0) {
-      b.textContent = "Send order | Total ₹" + total;
-    } else {
-      b.textContent = "Send order on WhatsApp";
-    }
+    document.getElementById("send").textContent = total > 0 ? "Send order | Total ₹" + total : "Send order on WhatsApp";
   }
 
   function chg(i, d) {
@@ -79,7 +89,7 @@
 
   function sendOrder() {
     var lines = [], total = 0;
-    MENU.forEach(function (m, i) {
+    menu.forEach(function (m, i) {
       if (qty[i] > 0) {
         lines.push(qty[i] + " x " + m.name + " = ₹" + (qty[i] * m.price));
         total += qty[i] * m.price;
@@ -87,10 +97,8 @@
     });
     if (lines.length === 0) { alert("Please choose something first"); return; }
     var msg = "New order, Table " + table + "\n" + lines.join("\n") + "\nTotal: ₹" + total;
-    location.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(msg);
+    location.href = "https://wa.me/" + shop.whatsapp + "?text=" + encodeURIComponent(msg);
   }
-
-  draw();
 </script>
 </body>
 </html>
