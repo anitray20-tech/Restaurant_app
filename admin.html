@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Panel</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; margin: 0; background: #fff3e0; padding: 16px; }
+  h1 { color: #b3261e; font-size: 22px; }
+  h2 { font-size: 18px; color: #3b2a20; }
+  .card { background: #fff; padding: 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  input { width: 100%; padding: 10px; margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
+  button { padding: 10px 14px; border: 0; border-radius: 8px; background: #b3261e; color: #fff; font-size: 15px; margin: 4px 6px 0 0; }
+  button.green { background: #1faa59; }
+  button.grey { background: #777; }
+  .on { color: #1faa59; font-weight: bold; }
+  .off { color: #b3261e; font-weight: bold; }
+  .msg { color: #1faa59; font-weight: bold; min-height: 20px; }
+  .err { color: #b3261e; font-weight: bold; min-height: 20px; }
+  .small { color: #555; font-size: 14px; }
+  .sum { font-size: 17px; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div id="loginBox" class="card">
+  <h1>Admin Login</h1>
+  <input type="email" id="email" placeholder="Email">
+  <input type="password" id="password" placeholder="Password">
+  <button onclick="login()">Login</button>
+  <div class="err" id="loginErr"></div>
+</div>
+
+<div id="panel" style="display:none">
+  <h1>Admin Panel</h1>
+  <div class="msg" id="msg"></div>
+  <div class="err" id="err"></div>
+
+  <div class="card">
+    <div class="sum" id="summary"></div>
+  </div>
+
+  <div class="card">
+    <h2>Add new restaurant (7 day trial)</h2>
+    <input type="text" id="nSlug" placeholder="Short name for link, like sharma-sweets">
+    <input type="text" id="nName" placeholder="Restaurant name">
+    <input type="text" id="nWa" placeholder="WhatsApp: 91 and 10 digits">
+    <input type="number" id="nTables" placeholder="Number of tables">
+    <button class="green" onclick="addShop()">Add restaurant</button>
+  </div>
+
+  <h2>All restaurants</h2>
+  <div id="shops"></div>
+
+  <button class="grey" onclick="logout()">Logout</button>
+</div>
+
+<script>
+  var sb = supabase.createClient(
+    "https://qpipflqwjimssratdkrp.supabase.co",
+    "sb_publishable_j_cgi2Sf3o3jw5hGy0TUug_5KNbLbjW"
+  );
+
+  function say(t, bad) {
+    document.getElementById("msg").textContent = bad ? "" : t;
+    document.getElementById("err").textContent = bad ? t : "";
+  }
+
+  function clean(s) {
+    var d = document.createElement("div");
+    d.textContent = s == null ? "" : s;
+    return d.innerHTML.replace(/"/g, "&quot;");
+  }
+
+  function today() {
+    return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  }
+
+  function addDays(dateStr, n) {
+    var d = new Date(dateStr + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function daysLeft(dateStr) {
+    if (!dateStr) return null;
+    return Math.round((new Date(dateStr + "T00:00:00Z") - new Date(today() + "T00:00:00Z")) / 86400000);
+  }
+
+  function priceFor(tables) {
+    var t = Number(tables) || 0;
+    if (t <= 0) return 0;
+    var tiers = [[5, 500], [12, 1000], [18, 1500], [25, 2000]];
+    for (var i = 0; i < tiers.length; i++) {
+      if (t <= tiers[i][0]) return tiers[i][1];
+    }
+    return Math.ceil(t / 25) * 2000;
+  }
+
+  async function login() {
+    var r = await sb.auth.signInWithPassword({
+      email: document.getElementById("email").value.trim(),
+      password: document.getElementById("password").value
+    });
+    if (r.error) { document.getElementById("loginErr").textContent = r.error.message; return; }
+    start();
+  }
+
+  async function logout() {
+    await sb.auth.signOut();
+    location.reload();
+  }
+
+  async function start() {
+    var u = await sb.auth.getUser();
+    if (!u.data.user) return;
+    var a = await sb.from("admins").select("user_id").eq("user_id", u.data.user.id);
+    if (a.error || !a.data.length) {
+      document.getElementById("loginErr").textContent = "This login is not an admin";
+      return;
+    }
+    document.getElementById("loginBox").style.display = "none";
+    document.getElementById("panel").style.display = "block";
+    load();
+  }
+
+  async function load() {
+    var r = await sb.from("restaurants").select("*").order("name");
+    if (r.error) { say(r.error.message, true); return; }
+    var html = "", active = 0, income = 0;
+    r.data.forEach(function (s) {
+      var left = daysLeft(s.expires_on);
+      var live = s.package_active && (left === null || left >= 0);
+      var price = priceFor(s.table_count);
+      if (live) { active++; income += price; }
+      html += '<div class="card">';
+      html += '<b>' + clean(s.name) + '</b> <span class="small">(' + clean(s.slug) + ')</span><br>';
+      html += '<span class="' + (live ? "on" : "off") + '">' + (live ? "ON" : "OFF") + '</span>';
+      html += ' <span class="small">| ' + s.table_count + ' tables | plan ₹' + price + ' per month</span><br>';
+      html += '<span class="small">Ends: ' + (s.expires_on || "not set") + (left !== null ? " (" + left + " days left)" : "") + '</span><br>';
+      html += '<span class="small">WhatsApp: ' + clean(s.whatsapp) + '</span><br>';
+      html += '<span class="small">Link: ?r=' + clean(s.slug) + '&amp;t=1</span><br>';
+      html += '<input type="number" id="t_' + s.id + '" value="' + s.table_count + '" style="width:120px"> ';
+      html += '<button class="grey" onclick="setTables(\'' + s.id + '\')">Save tables</button><br>';
+      html += '<button class="green" onclick="renew(\'' + s.id + '\')">Renew 30 days</button>';
+      html += '<button onclick="toggle(\'' + s.id + '\',' + (s.package_active ? "false" : "true") + ')">' + (s.package_active ? "Switch OFF" : "Switch ON") + '</button>';
+      html += '</div>';
+    });
+    document.getElementById("shops").innerHTML = html || "<p>No restaurants yet</p>";
+    document.getElementById("summary").textContent = "Active shops: " + active + " | Monthly income: ₹" + income;
+  }
+
+  async function renew(id) {
+    var r = await sb.from("restaurants").select("expires_on").eq("id", id).single();
+    if (r.error) { say(r.error.message, true); return; }
+    var base = today();
+    if (r.data.expires_on && r.data.expires_on > base) base = r.data.expires_on;
+    var u = await sb.from("restaurants").update({ package_active: true, expires_on: addDays(base, 30) }).eq("id", id);
+    if (u.error) { say(u.error.message, true); return; }
+    say("Renewed for 30 days");
+    load();
+  }
+
+  async function toggle(id, value) {
+    var u = await sb.from("restaurants").update({ package_active: value }).eq("id", id);
+    if (u.error) { say(u.error.message, true); return; }
+    say(value ? "Switched ON" : "Switched OFF");
+    load();
+  }
+
+  async function setTables(id) {
+    var n = Number(document.getElementById("t_" + id).value);
+    if (!n || n < 1) { say("Enter a valid number of tables", true); return; }
+    var u = await sb.from("restaurants").update({ table_count: n }).eq("id", id);
+    if (u.error) { say(u.error.message, true); return; }
+    say("Tables saved");
+    load();
+  }
+
+  async function addShop() {
+    var slug = document.getElementById("nSlug").value.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
+    var nm = document.getElementById("nName").value.trim();
+    var wa = document.getElementById("nWa").value.replace(/\D/g, "");
+    var tb = Number(document.getElementById("nTables").value);
+    if (!slug || !nm || wa.length < 10 || !tb) { say("Fill all four boxes correctly", true); return; }
+    var r = await sb.from("restaurants").insert({
+      slug: slug, name: nm, whatsapp: wa, table_count: tb,
+      package_active: true, expires_on: addDays(today(), 7)
+    });
+    if (r.error) { say(r.error.message, true); return; }
+    ["nSlug", "nName", "nWa", "nTables"].forEach(function (i) { document.getElementById(i).value = ""; });
+    say("Restaurant added with a 7 day trial");
+    load();
+  }
+
+  sb.auth.getSession().then(function (s) { if (s.data.session) start(); });
+</script>
+</body>
+</html>
