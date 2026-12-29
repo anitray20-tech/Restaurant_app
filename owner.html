@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner Panel</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; margin: 0; background: #fff3e0; padding: 16px; }
+  h1 { color: #b3261e; font-size: 22px; }
+  h2 { font-size: 18px; color: #3b2a20; }
+  .card { background: #fff; padding: 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  input[type=text], input[type=number], input[type=email], input[type=password] { width: 100%; padding: 10px; margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
+  button { padding: 10px 16px; border: 0; border-radius: 8px; background: #b3261e; color: #fff; font-size: 16px; margin-right: 6px; }
+  button.grey { background: #777; }
+  .row { display: flex; gap: 8px; }
+  .row > div { flex: 1; }
+  .msg { color: #1faa59; font-weight: bold; min-height: 20px; }
+  .err { color: #b3261e; font-weight: bold; min-height: 20px; }
+  label { font-size: 14px; color: #555; }
+</style>
+</head>
+<body>
+
+<div id="loginBox" class="card">
+  <h1>Owner Login</h1>
+  <input type="email" id="email" placeholder="Email">
+  <input type="password" id="password" placeholder="Password">
+  <button onclick="login()">Login</button>
+  <div class="err" id="loginErr"></div>
+</div>
+
+<div id="panel" style="display:none">
+  <h1 id="shopName">My Restaurant</h1>
+  <div class="msg" id="msg"></div>
+  <div class="err" id="err"></div>
+
+  <div class="card">
+    <h2>Shop details</h2>
+    <label>Shop name</label>
+    <input type="text" id="nameInput">
+    <label>WhatsApp number (91 and 10 digits, no plus or space)</label>
+    <input type="text" id="waInput">
+    <button onclick="saveShop()">Save details</button>
+  </div>
+
+  <div class="card">
+    <h2>Add new item</h2>
+    <input type="text" id="newName" placeholder="Item name">
+    <input type="number" id="newPrice" placeholder="Price">
+    <input type="text" id="newOffer" placeholder="Offer text (optional)">
+    <button onclick="addItem()">Add item</button>
+  </div>
+
+  <h2>Menu items</h2>
+  <div id="items"></div>
+
+  <button class="grey" onclick="logout()">Logout</button>
+</div>
+
+<script>
+  var sb = supabase.createClient(
+    "https://qpipflqwjimssratdkrp.supabase.co",
+    "sb_publishable_j_cgi2Sf3o3jw5hGy0TUug_5KNbLbjW"
+  );
+  var shop = null;
+
+  function say(t, bad) {
+    document.getElementById("msg").textContent = bad ? "" : t;
+    document.getElementById("err").textContent = bad ? t : "";
+  }
+
+  function clean(s) {
+    var d = document.createElement("div");
+    d.textContent = s == null ? "" : s;
+    return d.innerHTML.replace(/"/g, "&quot;");
+  }
+
+  async function login() {
+    var r = await sb.auth.signInWithPassword({
+      email: document.getElementById("email").value.trim(),
+      password: document.getElementById("password").value
+    });
+    if (r.error) { document.getElementById("loginErr").textContent = r.error.message; return; }
+    start();
+  }
+
+  async function logout() {
+    await sb.auth.signOut();
+    location.reload();
+  }
+
+  async function start() {
+    var u = await sb.auth.getUser();
+    if (!u.data.user) return;
+    var r = await sb.from("restaurants").select("*").eq("owner_id", u.data.user.id).limit(1);
+    if (r.error || !r.data.length) {
+      document.getElementById("loginErr").textContent = "No restaurant linked to this login";
+      return;
+    }
+    shop = r.data[0];
+    document.getElementById("loginBox").style.display = "none";
+    document.getElementById("panel").style.display = "block";
+    document.getElementById("shopName").textContent = shop.name;
+    document.getElementById("nameInput").value = shop.name;
+    document.getElementById("waInput").value = shop.whatsapp;
+    loadItems();
+  }
+
+  async function saveShop() {
+    var wa = document.getElementById("waInput").value.replace(/\D/g, "");
+    var nm = document.getElementById("nameInput").value.trim();
+    if (!nm || wa.length < 10) { say("Enter a name and a valid number", true); return; }
+    var r = await sb.from("restaurants").update({ name: nm, whatsapp: wa }).eq("id", shop.id);
+    if (r.error) { say(r.error.message, true); return; }
+    document.getElementById("shopName").textContent = nm;
+    say("Details saved");
+  }
+
+  async function loadItems() {
+    var r = await sb.from("menu_items").select("*").eq("restaurant_id", shop.id).order("name");
+    if (r.error) { say(r.error.message, true); return; }
+    var html = "";
+    r.data.forEach(function (m) {
+      html += '<div class="card">';
+      html += '<label>Name</label><input type="text" id="n_' + m.id + '" value="' + clean(m.name) + '">';
+      html += '<div class="row"><div><label>Price</label><input type="number" id="p_' + m.id + '" value="' + m.price + '"></div>';
+      html += '<div><label>Offer</label><input type="text" id="o_' + m.id + '" value="' + clean(m.offer_text) + '"></div></div>';
+      html += '<label><input type="checkbox" id="a_' + m.id + '"' + (m.available ? " checked" : "") + '> Available</label><br><br>';
+      html += '<button onclick="saveItem(\'' + m.id + '\')">Save</button>';
+      html += '<button class="grey" onclick="delItem(\'' + m.id + '\')">Delete</button>';
+      html += '</div>';
+    });
+    document.getElementById("items").innerHTML = html || "<p>No items yet</p>";
+  }
+
+  async function saveItem(id) {
+    var r = await sb.from("menu_items").update({
+      name: document.getElementById("n_" + id).value.trim(),
+      price: Number(document.getElementById("p_" + id).value),
+      offer_text: document.getElementById("o_" + id).value.trim() || null,
+      available: document.getElementById("a_" + id).checked
+    }).eq("id", id);
+    if (r.error) { say(r.error.message, true); return; }
+    say("Item saved");
+  }
+
+  async function delItem(id) {
+    if (!confirm("Delete this item?")) return;
+    var r = await sb.from("menu_items").delete().eq("id", id);
+    if (r.error) { say(r.error.message, true); return; }
+    say("Item deleted");
+    loadItems();
+  }
+
+  async function addItem() {
+    var nm = document.getElementById("newName").value.trim();
+    var pr = Number(document.getElementById("newPrice").value);
+    if (!nm || !pr) { say("Enter item name and price", true); return; }
+    var r = await sb.from("menu_items").insert({
+      restaurant_id: shop.id,
+      name: nm,
+      price: pr,
+      offer_text: document.getElementById("newOffer").value.trim() || null
+    });
+    if (r.error) { say(r.error.message, true); return; }
+    document.getElementById("newName").value = "";
+    document.getElementById("newPrice").value = "";
+    document.getElementById("newOffer").value = "";
+    say("Item added");
+    loadItems();
+  }
+
+  sb.auth.getSession().then(function (s) { if (s.data.session) start(); });
+</script>
+</body>
+</html>
