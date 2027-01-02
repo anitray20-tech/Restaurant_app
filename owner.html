@@ -6,23 +6,36 @@
 <title>Owner Panel</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-  * { box-sizing: border-box; }
-  body { font-family: Arial, sans-serif; margin: 0; background: #fff3e0; padding: 16px; }
-  h1 { color: #b3261e; font-size: 22px; }
-  h2 { font-size: 18px; color: #3b2a20; }
-  .card { background: #fff; padding: 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-  input[type=text], input[type=number], input[type=email], input[type=password] { width: 100%; padding: 10px; margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
-  button { padding: 10px 16px; border: 0; border-radius: 8px; background: #b3261e; color: #fff; font-size: 16px; margin-right: 6px; }
-  button.grey { background: #777; }
-  .row { display: flex; gap: 8px; }
-  .row > div { flex: 1; }
-  .msg { color: #1faa59; font-weight: bold; min-height: 20px; }
-  .err { color: #b3261e; font-weight: bold; min-height: 20px; }
-  label { font-size: 14px; color: #555; }
+*{box-sizing:border-box}
+body{margin:0;background:#0d0d0d;color:#f3e9d2;font-family:Arial,sans-serif}
+h1,h2{color:#e6c35c;letter-spacing:.5px}
+input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid #6b5a22;background:#0d0d0d;color:#f3e9d2;font-size:16px;margin:4px 0 8px}
+input[type=checkbox]{width:auto;margin-right:6px}
+button,.btn{display:inline-block;padding:10px 14px;border-radius:10px;border:0;background:#c9a227;color:#111;font-weight:bold;font-size:15px;margin:4px 6px 0 0}
+button.ghost,.btn.ghost{background:#181818;color:#e6c35c;border:1px solid #6b5a22}
+.card{background:#171717;border:1px solid #3a3115;border-radius:14px;padding:14px;margin-bottom:12px}
+.muted{color:#b9a56a;font-size:13px}
+body{padding:14px}
+.stats{display:flex;gap:8px;margin-bottom:12px}
+.stats div{flex:1;background:#171717;border:1px solid #c9a227;border-radius:12px;padding:10px 6px;text-align:center}
+.stats b{display:block;font-size:20px;color:#e6c35c}
+.order{border-color:#c9a227}
+.order h3{margin:0 0 6px;color:#e6c35c}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1;margin:0;padding:10px 2px}
+.msg{color:#7ddc9a;font-weight:bold}.err{color:#ff7b6b;font-weight:bold}
+#toast{display:none;position:fixed;top:10px;left:10px;right:10px;z-index:9;background:#c9a227;color:#111;font-weight:bold;padding:16px;border-radius:12px;text-align:center;font-size:18px}
+.item img{width:72px;height:72px;object-fit:cover;border-radius:10px;float:right}
+#bill{display:none}
+@media print{
+  @page{margin:0}
+  body{background:#fff;color:#000;padding:0}
+  body>*{display:none!important}
+  body>#bill{display:block!important;width:48mm;margin:0;padding:2mm;font:12px monospace;color:#000}
+}
 </style>
 </head>
 <body>
-
+<div id="toast"></div>
 <div id="loginBox" class="card">
   <h1>Owner Login</h1>
   <input type="email" id="email" placeholder="Email">
@@ -33,146 +46,252 @@
 
 <div id="panel" style="display:none">
   <h1 id="shopName">My Restaurant</h1>
-  <div class="msg" id="msg"></div>
-  <div class="err" id="err"></div>
+  <div class="stats">
+    <div><b id="sSale">₹0</b><span class="muted">Today's sale</span></div>
+    <div><b id="sOrd">0</b><span class="muted">Orders</span></div>
+    <div><b id="sTab">0</b><span class="muted">Tables</span></div>
+  </div>
+  <div class="tabs">
+    <button id="tb_orders" onclick="tab('orders')">Orders</button>
+    <button id="tb_menu" onclick="tab('menu')">Menu</button>
+    <button id="tb_shop" onclick="tab('shop')">Shop</button>
+  </div>
+  <div class="msg" id="msg"></div><div class="err" id="err"></div>
 
-  <div class="card">
-    <h2>Shop details</h2>
-    <label>Shop name</label>
-    <input type="text" id="nameInput">
-    <label>WhatsApp number (91 and 10 digits, no plus or space)</label>
-    <input type="text" id="waInput">
-    <button onclick="saveShop()">Save details</button>
+  <div id="v_orders">
+    <button class="ghost" id="soundBtn" onclick="soundOn()">Turn sound ON</button>
+    <h2>Live orders</h2><div id="live"></div>
+    <h2>Completed today</h2><div id="done"></div>
   </div>
 
-  <div class="card">
-    <h2>Add new item</h2>
-    <input type="text" id="newName" placeholder="Item name">
-    <input type="number" id="newPrice" placeholder="Price">
-    <input type="text" id="newOffer" placeholder="Offer text (optional)">
-    <button onclick="addItem()">Add item</button>
+  <div id="v_menu" style="display:none">
+    <div class="card"><h2>Add new item</h2><div id="newForm"></div><button onclick="saveItem('new')">Add item</button></div>
+    <h2>Menu items</h2><div id="items"></div>
   </div>
 
-  <h2>Menu items</h2>
-  <div id="items"></div>
-
-  <button class="grey" onclick="logout()">Logout</button>
+  <div id="v_shop" style="display:none">
+    <div class="card">
+      <label class="muted">Shop name</label><input id="nameInput">
+      <label class="muted">WhatsApp number (91 and 10 digits)</label><input id="waInput" inputmode="numeric">
+      <label class="muted">Shop logo</label><input type="file" id="logoFile" accept="image/*">
+      <button onclick="saveShop()">Save details</button>
+    </div>
+    <button class="ghost" onclick="logout()">Logout</button>
+  </div>
 </div>
+<div id="bill"></div>
 
 <script>
-  var sb = supabase.createClient(
-    "https://qpipflqwjimssratdkrp.supabase.co",
-    "sb_publishable_j_cgi2Sf3o3jw5hGy0TUug_5KNbLbjW"
-  );
-  var shop = null;
+var sb=supabase.createClient("https://qpipflqwjimssratdkrp.supabase.co","sb_publishable_j_cgi2Sf3o3jw5hGy0TUug_5KNbLbjW");
+var shop=null,orders=[],items=[],seen=null,audio=null,timer=null;
+function el(i){return document.getElementById(i);}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function say(t,bad){el("msg").textContent=bad?"":t;el("err").textContent=bad?t:"";}
+function today(){return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});}
+function clock(d){return new Date(d).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"});}
+function dayOf(d){return new Date(d).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});}
 
-  function say(t, bad) {
-    document.getElementById("msg").textContent = bad ? "" : t;
-    document.getElementById("err").textContent = bad ? t : "";
-  }
-
-  function clean(s) {
-    var d = document.createElement("div");
-    d.textContent = s == null ? "" : s;
-    return d.innerHTML.replace(/"/g, "&quot;");
-  }
-
-  async function login() {
-    var r = await sb.auth.signInWithPassword({
-      email: document.getElementById("email").value.trim(),
-      password: document.getElementById("password").value
+async function login(){
+  var r=await sb.auth.signInWithPassword({email:el("email").value.trim(),password:el("password").value});
+  if(r.error){el("loginErr").textContent=r.error.message;return;}
+  start();
+}
+async function logout(){await sb.auth.signOut();location.reload();}
+async function start(){
+  var u=await sb.auth.getUser();
+  if(!u.data.user)return;
+  var r=await sb.from("restaurants").select("*").eq("owner_id",u.data.user.id).limit(1);
+  if(r.error||!r.data.length){el("loginErr").textContent="No restaurant linked to this login";return;}
+  shop=r.data[0];
+  el("loginBox").style.display="none";el("panel").style.display="block";
+  el("shopName").textContent=shop.name;el("nameInput").value=shop.name;el("waInput").value=shop.whatsapp;
+  el("newForm").innerHTML=form("new",{available:true});
+  tab("orders");loadItems();loadOrders();
+  if(!timer)timer=setInterval(loadOrders,5000);
+}
+function tab(n){
+  ["orders","menu","shop"].forEach(function(x){el("v_"+x).style.display=x==n?"block":"none";el("tb_"+x).className=x==n?"":"ghost";});
+  say("");
+}
+function soundOn(){
+  audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+  audio.resume();beep();el("soundBtn").textContent="Sound is ON";
+}
+function beep(){
+  if(!audio)return;
+  [0,0.25,0.5].forEach(function(at){
+    var o=audio.createOscillator(),g=audio.createGain();
+    o.frequency.value=880;g.gain.value=0.4;o.connect(g);g.connect(audio.destination);
+    o.start(audio.currentTime+at);o.stop(audio.currentTime+at+0.15);
+  });
+}
+function toast(t){
+  el("toast").textContent=t;el("toast").style.display="block";
+  setTimeout(function(){el("toast").style.display="none";},5000);
+}
+async function loadOrders(){
+  var start=new Date(today()+"T00:00:00+05:30").toISOString();
+  var r=await sb.from("orders").select("*").eq("restaurant_id",String(shop.id))
+    .or("status.eq.new,created_at.gte."+start).order("created_at");
+  if(r.error){say("Orders: "+r.error.message,true);return;}
+  orders=r.data;
+  var fresh=orders.filter(function(o){return o.status=="new"&&seen&&!seen[o.id];});
+  seen=seen||{};orders.forEach(function(o){seen[o.id]=1;});
+  if(fresh.length){toast("New order: Table "+fresh.map(function(o){return o.table_no;}).join(", "));beep();}
+  drawOrders();
+}
+function lineHtml(x){
+  return '<div>'+esc(x.q)+' x '+esc(x.n)+(x.x?' <span class="muted">('+esc(x.x)+')</span>':'')+' <span style="float:right">₹'+esc(x.a)+'</span>'+(x.note?'<div class="muted">Note: '+esc(x.note)+'</div>':'')+'</div>';
+}
+function card(o){
+  var h='<div class="card order"><h3>Table '+esc(o.table_no)+' <span class="muted">'+clock(o.created_at)+'</span></h3>';
+  h+=(Array.isArray(o.items)?o.items:[]).map(lineHtml).join("");
+  h+='<p><b>Total ₹'+esc(o.total)+'</b></p>';
+  if(o.status=="new")h+='<button onclick="mark(\''+o.id+'\',\'done\')">✓ Complete</button>';
+  h+='<button class="ghost" onclick="printBill(\''+o.id+'\')">Print bill</button>';
+  h+='<button class="ghost" onclick="shareBill(\''+o.id+'\')">Share bill</button>';
+  if(o.status=="new")h+='<button class="ghost" onclick="mark(\''+o.id+'\',\'cancelled\')">Cancel</button>';
+  return h+'</div>';
+}
+function drawOrders(){
+  var live=orders.filter(function(o){return o.status=="new";});
+  var done=orders.filter(function(o){return o.status=="done"&&dayOf(o.created_at)==today();}).reverse();
+  var day=orders.filter(function(o){return o.status!="cancelled"&&dayOf(o.created_at)==today();});
+  var tables={};day.forEach(function(o){tables[o.table_no]=1;});
+  el("sSale").textContent="₹"+done.reduce(function(s,o){return s+Number(o.total);},0);
+  el("sOrd").textContent=day.length;
+  el("sTab").textContent=Object.keys(tables).length;
+  el("live").innerHTML=live.map(card).join("")||'<p class="muted">No pending orders</p>';
+  el("done").innerHTML=done.map(card).join("")||'<p class="muted">Nothing yet</p>';
+}
+async function mark(id,status){
+  if(status=="cancelled"&&!confirm("Cancel this order?"))return;
+  var r=await sb.from("orders").update({status:status}).eq("id",id);
+  if(r.error){say(r.error.message,true);return;}
+  loadOrders();
+}
+function find(id){return orders.filter(function(o){return o.id==id;})[0];}
+function printBill(id){
+  var o=find(id);
+  var h='<center><b>'+esc(shop.name)+'</b><br>Table '+esc(o.table_no)+'<br>'+dayOf(o.created_at)+' '+clock(o.created_at)+'</center><hr>';
+  o.items.forEach(function(x){h+='<div>'+esc(x.q)+' x '+esc(x.n)+(x.x?' ('+esc(x.x)+')':'')+'<div style="text-align:right">Rs '+esc(x.a)+'</div></div>';});
+  h+='<hr><div style="text-align:right"><b>TOTAL Rs '+esc(o.total)+'</b></div><hr><center>Thank you!<br>Powered by AR Tech</center>';
+  el("bill").innerHTML=h;
+  window.print();
+}
+function billImage(o){
+  var rows=[[shop.name,1],["Table "+o.table_no,1],[dayOf(o.created_at)+" "+clock(o.created_at),1],["-",0]];
+  o.items.forEach(function(x){rows.push([x.q+" x "+x.n+(x.x?" ("+x.x+")":""),0]);rows.push(["Rs "+x.a,2]);});
+  rows.push(["-",0],["TOTAL Rs "+o.total,2],["-",0],["Thank you!",1],["Powered by AR Tech",1]);
+  var c=document.createElement("canvas"),g=c.getContext("2d");
+  g.font="22px monospace";
+  var out=[];
+  rows.forEach(function(r){
+    if(r[0]=="-"){out.push(["--------------------------",1]);return;}
+    var line="";
+    Array.from(String(r[0])).forEach(function(ch){
+      if(g.measureText(line+ch).width>364){out.push([line,r[1]]);line="";}
+      line+=ch;
     });
-    if (r.error) { document.getElementById("loginErr").textContent = r.error.message; return; }
-    start();
-  }
+    out.push([line,r[1]]);
+  });
+  c.width=384;c.height=out.length*32+30;
+  g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
+  g.fillStyle="#000";g.font="22px monospace";
+  out.forEach(function(r,i){
+    g.textAlign=r[1]==1?"center":(r[1]==2?"right":"left");
+    g.fillText(r[0],r[1]==1?192:(r[1]==2?374:10),32+i*32);
+  });
+  return c;
+}
+function shareBill(id){
+  billImage(find(id)).toBlob(function(b){
+    var f=new File([b],"bill.png",{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){});return;}
+    var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="bill.png";a.click();
+  });
+}
 
-  async function logout() {
-    await sb.auth.signOut();
-    location.reload();
-  }
-
-  async function start() {
-    var u = await sb.auth.getUser();
-    if (!u.data.user) return;
-    var r = await sb.from("restaurants").select("*").eq("owner_id", u.data.user.id).limit(1);
-    if (r.error || !r.data.length) {
-      document.getElementById("loginErr").textContent = "No restaurant linked to this login";
-      return;
-    }
-    shop = r.data[0];
-    document.getElementById("loginBox").style.display = "none";
-    document.getElementById("panel").style.display = "block";
-    document.getElementById("shopName").textContent = shop.name;
-    document.getElementById("nameInput").value = shop.name;
-    document.getElementById("waInput").value = shop.whatsapp;
-    loadItems();
-  }
-
-  async function saveShop() {
-    var wa = document.getElementById("waInput").value.replace(/\D/g, "");
-    var nm = document.getElementById("nameInput").value.trim();
-    if (!nm || wa.length < 10) { say("Enter a name and a valid number", true); return; }
-    var r = await sb.from("restaurants").update({ name: nm, whatsapp: wa }).eq("id", shop.id);
-    if (r.error) { say(r.error.message, true); return; }
-    document.getElementById("shopName").textContent = nm;
-    say("Details saved");
-  }
-
-  async function loadItems() {
-    var r = await sb.from("menu_items").select("*").eq("restaurant_id", shop.id).order("name");
-    if (r.error) { say(r.error.message, true); return; }
-    var html = "";
-    r.data.forEach(function (m) {
-      html += '<div class="card">';
-      html += '<label>Name</label><input type="text" id="n_' + m.id + '" value="' + clean(m.name) + '">';
-      html += '<div class="row"><div><label>Price</label><input type="number" id="p_' + m.id + '" value="' + m.price + '"></div>';
-      html += '<div><label>Offer</label><input type="text" id="o_' + m.id + '" value="' + clean(m.offer_text) + '"></div></div>';
-      html += '<label><input type="checkbox" id="a_' + m.id + '"' + (m.available ? " checked" : "") + '> Available</label><br><br>';
-      html += '<button onclick="saveItem(\'' + m.id + '\')">Save</button>';
-      html += '<button class="grey" onclick="delItem(\'' + m.id + '\')">Delete</button>';
-      html += '</div>';
-    });
-    document.getElementById("items").innerHTML = html || "<p>No items yet</p>";
-  }
-
-  async function saveItem(id) {
-    var r = await sb.from("menu_items").update({
-      name: document.getElementById("n_" + id).value.trim(),
-      price: Number(document.getElementById("p_" + id).value),
-      offer_text: document.getElementById("o_" + id).value.trim() || null,
-      available: document.getElementById("a_" + id).checked
-    }).eq("id", id);
-    if (r.error) { say(r.error.message, true); return; }
-    say("Item saved");
-  }
-
-  async function delItem(id) {
-    if (!confirm("Delete this item?")) return;
-    var r = await sb.from("menu_items").delete().eq("id", id);
-    if (r.error) { say(r.error.message, true); return; }
-    say("Item deleted");
-    loadItems();
-  }
-
-  async function addItem() {
-    var nm = document.getElementById("newName").value.trim();
-    var pr = Number(document.getElementById("newPrice").value);
-    if (!nm || !pr) { say("Enter item name and price", true); return; }
-    var r = await sb.from("menu_items").insert({
-      restaurant_id: shop.id,
-      name: nm,
-      price: pr,
-      offer_text: document.getElementById("newOffer").value.trim() || null
-    });
-    if (r.error) { say(r.error.message, true); return; }
-    document.getElementById("newName").value = "";
-    document.getElementById("newPrice").value = "";
-    document.getElementById("newOffer").value = "";
-    say("Item added");
-    loadItems();
-  }
-
-  sb.auth.getSession().then(function (s) { if (s.data.session) start(); });
+function form(id,m){
+  var v=m.is_veg===true?"veg":(m.is_veg===false?"non":"");
+  function o(val,label){return '<option value="'+val+'"'+(v==val?" selected":"")+'>'+label+'</option>';}
+  return '<input id="n_'+id+'" placeholder="Item name" value="'+esc(m.name)+'">'+
+    '<input id="p_'+id+'" type="number" placeholder="Price" value="'+esc(m.price)+'">'+
+    '<input id="c_'+id+'" list="catList" placeholder="Category (Drinks, Beverages, Desserts, Main course)" value="'+esc(m.category)+'">'+
+    '<select id="v_'+id+'">'+o("","Veg / Non-veg (not set)")+o("veg","Veg")+o("non","Non-veg")+'</select>'+
+    '<input id="o_'+id+'" placeholder="Offer text (optional)" value="'+esc(m.offer_text)+'">'+
+    '<input id="x_'+id+'" placeholder="Add-ons: Extra cheese:30, Large:50" value="'+esc(m.addons)+'">'+
+    '<label><input type="checkbox" id="b_'+id+'"'+(m.is_bestseller?" checked":"")+'>Bestseller</label> &nbsp; '+
+    '<label><input type="checkbox" id="a_'+id+'"'+(m.available?" checked":"")+'>Available</label>'+
+    '<div class="muted" style="margin-top:8px">Photo</div>'+
+    '<label class="btn ghost">📷 Camera<input type="file" accept="image/*" capture="environment" hidden onchange="pick(\''+id+'\',this)"></label>'+
+    '<label class="btn ghost">🖼 Gallery<input type="file" accept="image/*" hidden onchange="pick(\''+id+'\',this)"></label>'+
+    '<div class="muted" id="f_'+id+'"></div>';
+}
+var photos={};
+function pick(id,input){
+  if(!input.files[0])return;
+  photos[id]=input.files[0];el("f_"+id).textContent="Photo selected. Press save.";
+}
+async function upload(file){
+  var url=URL.createObjectURL(file),img=new Image();
+  img.src=url;await img.decode();
+  var k=Math.min(1,600/Math.max(img.width,img.height)),c=document.createElement("canvas");
+  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  URL.revokeObjectURL(url);
+  var blob=await new Promise(function(ok){c.toBlob(ok,"image/jpeg",0.75);});
+  var path=shop.id+"/"+Date.now()+".jpg";
+  var r=await sb.storage.from("menu").upload(path,blob,{contentType:"image/jpeg"});
+  if(r.error)throw r.error;
+  return sb.storage.from("menu").getPublicUrl(path).data.publicUrl;
+}
+async function loadItems(){
+  var r=await sb.from("menu_items").select("*").eq("restaurant_id",shop.id).order("name");
+  if(r.error){say(r.error.message,true);return;}
+  items=r.data;
+  var cats=["Drinks","Beverages","Desserts","Main course","Starters"];
+  items.forEach(function(m){if(m.category&&cats.indexOf(m.category)<0)cats.push(m.category);});
+  el("items").innerHTML='<datalist id="catList">'+cats.map(function(c){return '<option value="'+esc(c)+'">';}).join("")+'</datalist>'+
+    (items.map(function(m){
+      return '<div class="card item">'+(m.image_url?'<img src="'+esc(m.image_url)+'" alt=""><br style="clear:both">':'')+form(m.id,m)+
+      '<button onclick="saveItem(\''+m.id+'\')">Save</button><button class="ghost" onclick="delItem(\''+m.id+'\')">Delete</button></div>';
+    }).join("")||'<p class="muted">No items yet</p>');
+}
+async function saveItem(id){
+  var val=function(p){return el(p+"_"+id).value.trim();};
+  var row={name:val("n"),price:Number(val("p")),category:val("c")||null,offer_text:val("o")||null,addons:val("x")||null,
+    is_veg:val("v")=="veg"?true:(val("v")=="non"?false:null),
+    is_bestseller:el("b_"+id).checked,available:el("a_"+id).checked};
+  if(!row.name||!row.price){say("Enter item name and price",true);return;}
+  say("Saving...");
+  try{if(photos[id])row.image_url=await upload(photos[id]);}
+  catch(e){say("Photo upload failed: "+e.message,true);return;}
+  var r=id=="new"?await sb.from("menu_items").insert(Object.assign({restaurant_id:shop.id},row))
+    :await sb.from("menu_items").update(row).eq("id",id);
+  if(r.error){say(r.error.message,true);return;}
+  delete photos[id];
+  if(id=="new")el("newForm").innerHTML=form("new",{available:true});
+  say("Saved");loadItems();
+}
+async function delItem(id){
+  if(!confirm("Delete this item?"))return;
+  var r=await sb.from("menu_items").delete().eq("id",id);
+  if(r.error){say(r.error.message,true);return;}
+  say("Item deleted");loadItems();
+}
+async function saveShop(){
+  var wa=el("waInput").value.replace(/\D/g,""),nm=el("nameInput").value.trim();
+  if(!nm||wa.length<10){say("Enter a name and a valid number",true);return;}
+  var row={name:nm,whatsapp:wa};
+  say("Saving...");
+  try{if(el("logoFile").files[0])row.logo_url=await upload(el("logoFile").files[0]);}
+  catch(e){say("Logo upload failed: "+e.message,true);return;}
+  var r=await sb.from("restaurants").update(row).eq("id",shop.id);
+  if(r.error){say(r.error.message,true);return;}
+  shop.name=nm;el("shopName").textContent=nm;say("Details saved");
+}
+sb.auth.getSession().then(function(s){if(s.data.session)start();});
 </script>
 </body>
 </html>
