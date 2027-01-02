@@ -3,215 +3,149 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin Panel</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<title>Menu</title>
 <style>
-  * { box-sizing: border-box; }
-  body { font-family: Arial, sans-serif; margin: 0; background: #fff3e0; padding: 16px; }
-  h1 { color: #b3261e; font-size: 22px; }
-  h2 { font-size: 18px; color: #3b2a20; }
-  .card { background: #fff; padding: 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-  input, select { width: 100%; padding: 10px; margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
-  button { padding: 10px 14px; border: 0; border-radius: 8px; background: #b3261e; color: #fff; font-size: 15px; margin: 4px 6px 0 0; }
-  button.green { background: #1faa59; }
-  button.grey { background: #777; }
-  .on { color: #1faa59; font-weight: bold; }
-  .off { color: #b3261e; font-weight: bold; }
-  .msg { color: #1faa59; font-weight: bold; min-height: 20px; }
-  .err { color: #b3261e; font-weight: bold; min-height: 20px; }
-  .small { color: #555; font-size: 14px; }
-  .sum { font-size: 17px; font-weight: bold; }
+*{box-sizing:border-box}
+body{margin:0;background:#0d0d0d;color:#f3e9d2;font-family:Arial,sans-serif}
+h1,h2{color:#e6c35c;letter-spacing:.5px}
+input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid #6b5a22;background:#0d0d0d;color:#f3e9d2;font-size:16px;margin:4px 0 8px}
+input[type=checkbox]{width:auto;margin-right:6px}
+button,.btn{display:inline-block;padding:10px 14px;border-radius:10px;border:0;background:#c9a227;color:#111;font-weight:bold;font-size:15px;margin:4px 6px 0 0}
+button.ghost,.btn.ghost{background:#181818;color:#e6c35c;border:1px solid #6b5a22}
+.card{background:#171717;border:1px solid #3a3115;border-radius:14px;padding:14px;margin-bottom:12px}
+.muted{color:#b9a56a;font-size:13px}
+body{padding-bottom:90px}
+.top{padding:24px 16px 14px;text-align:center;background:linear-gradient(#1c1c1c,#0d0d0d);border-bottom:1px solid #c9a227}
+.top img{width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #c9a227;display:none;margin:0 auto 8px}
+.top h1{margin:0;font-size:26px}.top p{margin:6px 0 0;color:#b9a56a;font-size:14px}
+.bar{position:sticky;top:0;z-index:5;background:#0d0d0d;padding:10px 14px 6px;display:none}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0}
+.chips button{flex:none;border-radius:18px;margin:0;background:#181818;color:#d9c27a;border:1px solid #6b5a22;font-size:14px;padding:7px 14px}
+.chips button.on{background:#c9a227;color:#111}
+.wrap{padding:8px 14px}
+.item{display:flex;gap:12px;background:#171717;border:1px solid #3a3115;border-radius:14px;padding:12px;margin-bottom:12px}
+.item img{width:84px;height:84px;border-radius:10px;object-fit:cover;flex:none}
+.info{flex:1;min-width:0}.name{font-weight:bold;font-size:16px;color:#f5e6b3}
+.price{color:#e6c35c;font-weight:bold;margin-top:4px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px}
+.veg{background:#1faa59}.non{background:#d93025}
+.tag{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:8px;background:#c9a227;color:#111;font-size:11px}
+.more{background:none;color:#c9a227;font-size:13px;padding:4px 0;text-decoration:underline;font-weight:normal}
+.ex label{display:block;margin:5px 0;font-size:14px}
+.qty{display:flex;align-items:center;align-self:center}
+.qty button{width:34px;height:34px;border-radius:50%;padding:0;margin:0;font-size:20px}
+.qty span{width:28px;text-align:center;font-weight:bold}
+#send{display:none;position:fixed;bottom:0;left:0;right:0;width:100%;margin:0;border-radius:0;padding:18px;font-size:18px}
+.foot{text-align:center;color:#6b5a22;font-size:12px;padding:10px}
 </style>
 </head>
 <body>
-
-<div id="loginBox" class="card">
-  <h1>Admin Login</h1>
-  <input type="email" id="email" placeholder="Email">
-  <input type="password" id="password" placeholder="Password">
-  <button onclick="login()">Login</button>
-  <div class="err" id="loginErr"></div>
+<div class="top"><img id="logo" alt=""><h1 id="title">Menu</h1><p id="sub">Loading...</p></div>
+<div class="bar" id="bar">
+  <input id="q" placeholder="Search dishes..." oninput="draw()">
+  <div class="chips" id="vchips"></div>
+  <div class="chips" id="cchips"></div>
 </div>
-
-<div id="panel" style="display:none">
-  <h1>Admin Panel</h1>
-  <div class="msg" id="msg"></div>
-  <div class="err" id="err"></div>
-
-  <div class="card">
-    <div class="sum" id="summary"></div>
-  </div>
-
-  <div class="card">
-    <h2>Add new restaurant</h2>
-    <input type="text" id="nSlug" placeholder="Short name for link, like sharma-sweets">
-    <input type="text" id="nName" placeholder="Restaurant name">
-    <input type="text" id="nWa" placeholder="WhatsApp: 91 and 10 digits">
-    <input type="number" id="nTables" placeholder="Number of tables">
-    <select id="nPlan">
-      <option value="trial">7 day free trial</option>
-      <option value="paid">Payment received: 30 days</option>
-      <option value="wait">Payment pending: keep OFF</option>
-    </select>
-    <button class="green" onclick="addShop()">Add restaurant</button>
-  </div>
-
-  <h2>All restaurants</h2>
-  <div id="shops"></div>
-
-  <button class="grey" onclick="logout()">Logout</button>
-</div>
-
+<div class="wrap" id="list"></div>
+<div class="foot">Powered by AR Tech</div>
+<button id="send" onclick="sendOrder()">Send order on WhatsApp</button>
 <script>
-  var sb = supabase.createClient(
-    "https://qpipflqwjimssratdkrp.supabase.co",
-    "sb_publishable_j_cgi2Sf3o3jw5hGy0TUug_5KNbLbjW"
-  );
-
-  function say(t, bad) {
-    document.getElementById("msg").textContent = bad ? "" : t;
-    document.getElementById("err").textContent = bad ? t : "";
-  }
-
-  function clean(s) {
-    var d = document.createElement("div");
-    d.textContent = s == null ? "" : s;
-    return d.innerHTML.replace(/"/g, "&quot;");
-  }
-
-  function today() {
-    return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  }
-
-  function addDays(dateStr, n) {
-    var d = new Date(dateStr + "T00:00:00Z");
-    d.setUTCDate(d.getUTCDate() + n);
-    return d.toISOString().slice(0, 10);
-  }
-
-  function daysLeft(dateStr) {
-    if (!dateStr) return null;
-    return Math.round((new Date(dateStr + "T00:00:00Z") - new Date(today() + "T00:00:00Z")) / 86400000);
-  }
-
-  function priceFor(tables) {
-    var t = Number(tables) || 0;
-    if (t <= 0) return 0;
-    var tiers = [[5, 500], [12, 1000], [18, 1500], [25, 2000]];
-    for (var i = 0; i < tiers.length; i++) {
-      if (t <= tiers[i][0]) return tiers[i][1];
+var BASE="https://qpipflqwjimssratdkrp.supabase.co/rest/v1/";
+var KEY="sb_publishable_j_cgi2Sf3o3jw5hGy0TUug_5KNbLbjW";
+var params=new URLSearchParams(location.search);
+var slug=params.get("r")||"mera-cafe";
+var table=(params.get("t")||"?").slice(0,10);
+var shop,menu=[],st=[],cat="All",vf="all",cats=[],busy=false;
+function el(i){return document.getElementById(i);}
+function get(p){return fetch(BASE+p,{headers:{apikey:KEY}}).then(function(r){if(!r.ok)throw new Error("Error "+r.status);return r.json();});}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function msg(t){el("sub").textContent=t;}
+function addonsOf(m){return (m.addons||"").split(",").map(function(x){var p=x.split(":");return {n:p[0].trim(),p:Number(p[1])||0};}).filter(function(a){return a.n;});}
+function unit(i){var p=Number(menu[i].price)||0;addonsOf(menu[i]).forEach(function(a,j){if(st[i].ad[j])p+=a.p;});return p;}
+function total(){var t=0;menu.forEach(function(m,i){t+=st[i].q*unit(i);});return t;}
+function blank(){return {q:0,note:"",ad:{},open:false};}
+get("restaurants?slug=eq."+encodeURIComponent(slug)+"&select=*").then(function(rows){
+  shop=rows[0];
+  if(!shop){msg("Restaurant not found");return;}
+  el("title").textContent=shop.name;
+  if(shop.logo_url){el("logo").src=shop.logo_url;el("logo").style.display="block";}
+  var today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+  if(!shop.package_active||(shop.expires_on&&shop.expires_on<today)){msg("Service is currently off");return;}
+  return get("menu_items?restaurant_id=eq."+shop.id+"&available=eq.true&select=*&order=name").then(function(items){
+    menu=items;st=items.map(blank);
+    msg("Table "+table+" | Choose your order");
+    el("bar").style.display="block";el("send").style.display="block";
+    chips();draw();
+  });
+}).catch(function(e){msg("Menu could not load. "+e.message);});
+function chips(){
+  el("vchips").innerHTML=[["all","All"],["veg","Veg"],["non","Non-veg"]].map(function(x){return '<button class="'+(vf==x[0]?"on":"")+'" onclick="setV(\''+x[0]+'\')">'+x[1]+'</button>';}).join("");
+  cats=["All"];
+  menu.forEach(function(m){if(m.category&&cats.indexOf(m.category)<0)cats.push(m.category);});
+  el("cchips").innerHTML=cats.length>1?cats.map(function(c,k){return '<button class="'+(cat==c?"on":"")+'" onclick="setC('+k+')">'+esc(c)+'</button>';}).join(""):"";
+}
+function setV(v){vf=v;chips();draw();}
+function setC(k){cat=cats[k];chips();draw();}
+function draw(){
+  var q=el("q").value.toLowerCase().trim(),h="";
+  menu.forEach(function(m,i){
+    if(q&&String(m.name).toLowerCase().indexOf(q)<0)return;
+    if(cat!="All"&&m.category!=cat)return;
+    if(vf=="veg"&&m.is_veg!==true)return;
+    if(vf=="non"&&m.is_veg!==false)return;
+    var s=st[i];
+    h+='<div class="item">';
+    if(m.image_url)h+='<img src="'+esc(m.image_url)+'" loading="lazy" alt="">';
+    h+='<div class="info"><div class="name">';
+    if(m.is_veg===true)h+='<span class="dot veg"></span>';
+    if(m.is_veg===false)h+='<span class="dot non"></span>';
+    h+=esc(m.name);
+    if(m.is_bestseller)h+='<span class="tag">BESTSELLER</span>';
+    h+='</div>';
+    if(m.offer_text)h+='<div class="muted">'+esc(m.offer_text)+'</div>';
+    h+='<div class="price">₹'+unit(i)+'</div>';
+    h+='<button class="more" onclick="tg('+i+')">'+(s.open?"Hide":"Add-ons / note")+'</button>';
+    if(s.open){
+      h+='<div class="ex">';
+      addonsOf(m).forEach(function(a,j){h+='<label><input type="checkbox" '+(s.ad[j]?"checked":"")+' onchange="ad('+i+','+j+',this.checked)">'+esc(a.n)+' (+₹'+a.p+')</label>';});
+      h+='<input maxlength="80" placeholder="Note, like less spicy" value="'+esc(s.note)+'" oninput="nt('+i+',this.value)"></div>';
     }
-    return Math.ceil(t / 25) * 2000;
-  }
-
-  async function login() {
-    var r = await sb.auth.signInWithPassword({
-      email: document.getElementById("email").value.trim(),
-      password: document.getElementById("password").value
-    });
-    if (r.error) { document.getElementById("loginErr").textContent = r.error.message; return; }
-    start();
-  }
-
-  async function logout() {
-    await sb.auth.signOut();
-    location.reload();
-  }
-
-  async function start() {
-    var u = await sb.auth.getUser();
-    if (!u.data.user) return;
-    var a = await sb.from("admins").select("user_id").eq("user_id", u.data.user.id);
-    if (a.error || !a.data.length) {
-      document.getElementById("loginErr").textContent = "This login is not an admin";
-      return;
-    }
-    document.getElementById("loginBox").style.display = "none";
-    document.getElementById("panel").style.display = "block";
-    load();
-  }
-
-  async function load() {
-    var r = await sb.from("restaurants").select("*").order("name");
-    if (r.error) { say(r.error.message, true); return; }
-    var html = "", active = 0, income = 0;
-    r.data.forEach(function (s) {
-      var left = daysLeft(s.expires_on);
-      var live = s.package_active && (left === null || left >= 0);
-      var price = priceFor(s.table_count);
-      if (live) { active++; income += price; }
-      html += '<div class="card">';
-      html += '<b>' + clean(s.name) + '</b> <span class="small">(' + clean(s.slug) + ')</span><br>';
-      html += '<span class="' + (live ? "on" : "off") + '">' + (live ? "ON" : "OFF") + '</span>';
-      html += ' <span class="small">| ' + s.table_count + ' tables | plan ₹' + price + ' per month</span><br>';
-      html += '<span class="small">Ends: ' + (s.expires_on || "not set") + (left !== null ? " (" + left + " days left)" : "") + '</span><br>';
-      html += '<span class="small">WhatsApp: ' + clean(s.whatsapp) + '</span><br>';
-      html += '<span class="small">Link: ?r=' + clean(s.slug) + '&amp;t=1</span><br>';
-      html += '<input type="number" id="t_' + s.id + '" value="' + s.table_count + '" style="width:120px"> ';
-      html += '<button class="grey" onclick="setTables(\'' + s.id + '\')">Save tables</button><br>';
-      html += '<button class="green" onclick="renew(\'' + s.id + '\')">Renew +30 days</button>';
-      html += '<button class="grey" onclick="fromToday(\'' + s.id + '\')">30 days from today</button>';
-      html += '<button onclick="toggle(\'' + s.id + '\',' + (s.package_active ? "false" : "true") + ')">' + (s.package_active ? "Switch OFF" : "Switch ON") + '</button>';
-      html += '</div>';
-    });
-    document.getElementById("shops").innerHTML = html || "<p>No restaurants yet</p>";
-    document.getElementById("summary").textContent = "Active shops: " + active + " | Monthly income: ₹" + income;
-  }
-
-  async function renew(id) {
-    var r = await sb.from("restaurants").select("expires_on").eq("id", id).single();
-    if (r.error) { say(r.error.message, true); return; }
-    var base = today();
-    if (r.data.expires_on && r.data.expires_on > base) base = r.data.expires_on;
-    var u = await sb.from("restaurants").update({ package_active: true, expires_on: addDays(base, 30) }).eq("id", id);
-    if (u.error) { say(u.error.message, true); return; }
-    say("Renewed for 30 days");
-    load();
-  }
-
-  async function fromToday(id) {
-    if (!confirm("Set the end date to 30 days from today?")) return;
-    var u = await sb.from("restaurants").update({ package_active: true, expires_on: addDays(today(), 30) }).eq("id", id);
-    if (u.error) { say(u.error.message, true); return; }
-    say("Set to 30 days from today");
-    load();
-  }
-
-  async function toggle(id, value) {
-    var u = await sb.from("restaurants").update({ package_active: value }).eq("id", id);
-    if (u.error) { say(u.error.message, true); return; }
-    say(value ? "Switched ON" : "Switched OFF");
-    load();
-  }
-
-  async function setTables(id) {
-    var n = Number(document.getElementById("t_" + id).value);
-    if (!n || n < 1) { say("Enter a valid number of tables", true); return; }
-    var u = await sb.from("restaurants").update({ table_count: n }).eq("id", id);
-    if (u.error) { say(u.error.message, true); return; }
-    say("Tables saved");
-    load();
-  }
-
-  async function addShop() {
-    var slug = document.getElementById("nSlug").value.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
-    var nm = document.getElementById("nName").value.trim();
-    var wa = document.getElementById("nWa").value.replace(/\D/g, "");
-    var tb = Number(document.getElementById("nTables").value);
-    if (!slug || !nm || wa.length < 10 || !tb) { say("Fill all four boxes correctly", true); return; }
-    var plan = document.getElementById("nPlan").value;
-    var days = plan === "trial" ? 7 : (plan === "paid" ? 30 : -1);
-    var r = await sb.from("restaurants").insert({
-      slug: slug, name: nm, whatsapp: wa, table_count: tb,
-      package_active: plan !== "wait", expires_on: addDays(today(), days)
-    });
-    if (r.error) { say(r.error.message, true); return; }
-    ["nSlug", "nName", "nWa", "nTables"].forEach(function (i) { document.getElementById(i).value = ""; });
-    say(plan === "trial" ? "Added with a 7 day trial" : (plan === "paid" ? "Added for 30 days" : "Added. It is OFF until you press Renew"));
-    load();
-  }
-
-  sb.auth.getSession().then(function (s) { if (s.data.session) start(); });
+    h+='</div><div class="qty"><button onclick="chg('+i+',-1)">-</button><span>'+s.q+'</span><button onclick="chg('+i+',1)">+</button></div></div>';
+  });
+  el("list").innerHTML=h||'<p class="muted" style="text-align:center">Nothing found</p>';
+  var t=total();
+  el("send").textContent=t>0?"Send order | Total ₹"+t:"Send order on WhatsApp";
+}
+function chg(i,d){st[i].q=Math.max(0,st[i].q+d);draw();}
+function tg(i){st[i].open=!st[i].open;draw();}
+function ad(i,j,c){st[i].ad[j]=c;draw();}
+function nt(i,v){st[i].note=v;}
+async function sendOrder(){
+  if(busy)return;
+  var rows=[],lines=[],t=0;
+  menu.forEach(function(m,i){
+    var s=st[i];if(s.q<1)return;
+    var ex=addonsOf(m).filter(function(a,j){return s.ad[j];}).map(function(a){return a.n;});
+    var amt=s.q*unit(i),note=s.note.trim();
+    rows.push({n:m.name,q:s.q,a:amt,x:ex.join(", "),note:note});
+    var l=s.q+" x "+m.name+(ex.length?" ("+ex.join(", ")+")":"")+" = ₹"+amt;
+    if(note)l+="\n   Note: "+note;
+    lines.push(l);t+=amt;
+  });
+  if(!rows.length){alert("Please choose something first");return;}
+  busy=true;el("send").textContent="Sending...";
+  var stop=new AbortController(),timer=setTimeout(function(){stop.abort();},6000);
+  try{
+    var r=await fetch(BASE+"orders",{method:"POST",signal:stop.signal,keepalive:true,
+      headers:{apikey:KEY,"Content-Type":"application/json",Prefer:"return=minimal"},
+      body:JSON.stringify({restaurant_id:String(shop.id),table_no:table,items:rows,total:t})});
+    if(!r.ok)console.log("Order not saved",r.status);
+  }catch(e){console.log("Order not saved",e);}
+  clearTimeout(timer);
+  var text="New order, Table "+table+"\n"+lines.join("\n")+"\nTotal: ₹"+t;
+  st=menu.map(blank);busy=false;draw();
+  location.href="https://wa.me/"+shop.whatsapp+"?text="+encodeURIComponent(text);
+}
 </script>
 </body>
 </html>
