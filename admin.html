@@ -11,7 +11,7 @@
   h1 { color: #b3261e; font-size: 22px; }
   h2 { font-size: 18px; color: #3b2a20; }
   .card { background: #fff; padding: 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-  input { width: 100%; padding: 10px; margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
+  input, select { width: 100%; padding: 10px; margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
   button { padding: 10px 14px; border: 0; border-radius: 8px; background: #b3261e; color: #fff; font-size: 15px; margin: 4px 6px 0 0; }
   button.green { background: #1faa59; }
   button.grey { background: #777; }
@@ -43,11 +43,16 @@
   </div>
 
   <div class="card">
-    <h2>Add new restaurant (7 day trial)</h2>
+    <h2>Add new restaurant</h2>
     <input type="text" id="nSlug" placeholder="Short name for link, like sharma-sweets">
     <input type="text" id="nName" placeholder="Restaurant name">
     <input type="text" id="nWa" placeholder="WhatsApp: 91 and 10 digits">
     <input type="number" id="nTables" placeholder="Number of tables">
+    <select id="nPlan">
+      <option value="trial">7 day free trial</option>
+      <option value="paid">Payment received: 30 days</option>
+      <option value="wait">Payment pending: keep OFF</option>
+    </select>
     <button class="green" onclick="addShop()">Add restaurant</button>
   </div>
 
@@ -144,7 +149,8 @@
       html += '<span class="small">Link: ?r=' + clean(s.slug) + '&amp;t=1</span><br>';
       html += '<input type="number" id="t_' + s.id + '" value="' + s.table_count + '" style="width:120px"> ';
       html += '<button class="grey" onclick="setTables(\'' + s.id + '\')">Save tables</button><br>';
-      html += '<button class="green" onclick="renew(\'' + s.id + '\')">Renew 30 days</button>';
+      html += '<button class="green" onclick="renew(\'' + s.id + '\')">Renew +30 days</button>';
+      html += '<button class="grey" onclick="fromToday(\'' + s.id + '\')">30 days from today</button>';
       html += '<button onclick="toggle(\'' + s.id + '\',' + (s.package_active ? "false" : "true") + ')">' + (s.package_active ? "Switch OFF" : "Switch ON") + '</button>';
       html += '</div>';
     });
@@ -160,6 +166,14 @@
     var u = await sb.from("restaurants").update({ package_active: true, expires_on: addDays(base, 30) }).eq("id", id);
     if (u.error) { say(u.error.message, true); return; }
     say("Renewed for 30 days");
+    load();
+  }
+
+  async function fromToday(id) {
+    if (!confirm("Set the end date to 30 days from today?")) return;
+    var u = await sb.from("restaurants").update({ package_active: true, expires_on: addDays(today(), 30) }).eq("id", id);
+    if (u.error) { say(u.error.message, true); return; }
+    say("Set to 30 days from today");
     load();
   }
 
@@ -185,13 +199,15 @@
     var wa = document.getElementById("nWa").value.replace(/\D/g, "");
     var tb = Number(document.getElementById("nTables").value);
     if (!slug || !nm || wa.length < 10 || !tb) { say("Fill all four boxes correctly", true); return; }
+    var plan = document.getElementById("nPlan").value;
+    var days = plan === "trial" ? 7 : (plan === "paid" ? 30 : -1);
     var r = await sb.from("restaurants").insert({
       slug: slug, name: nm, whatsapp: wa, table_count: tb,
-      package_active: true, expires_on: addDays(today(), 7)
+      package_active: plan !== "wait", expires_on: addDays(today(), days)
     });
     if (r.error) { say(r.error.message, true); return; }
     ["nSlug", "nName", "nWa", "nTables"].forEach(function (i) { document.getElementById(i).value = ""; });
-    say("Restaurant added with a 7 day trial");
+    say(plan === "trial" ? "Added with a 7 day trial" : (plan === "paid" ? "Added for 30 days" : "Added. It is OFF until you press Renew"));
     load();
   }
 
